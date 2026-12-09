@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pharmacy dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#14201c;--mute:#5d6b66;--line:#dfe5e2;--pri:#0b6b5f;--pri2:#7fc4b6;--amb:#d4852a;--rose:#c0405a;--blue:#3a6ea5;--sh:#eef2f0}
+:root[data-theme=dark]{--bg:#0f1715;--card:#17211e;--ink:#e6efeb;--mute:#93a39d;--line:#27342f;--pri:#3dbba6;--pri2:#1d5e54;--amb:#e8a04a;--rose:#e0627b;--blue:#6aa0d6;--sh:#1d2a26}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;min-height:100vh}
+nav{width:200px;background:var(--card);border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
+nav h1{font-size:16px;margin:0 8px 14px;font-weight:600}nav h1 small{display:block;color:var(--mute);font-weight:400;font-size:12px}
+nav button{all:unset;cursor:pointer;padding:8px 10px;border-radius:6px;color:var(--mute)}
+nav button:hover{background:var(--sh)}nav button.on{background:var(--pri);color:#fff}nav button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+nav .sp{flex:1}main{flex:1;min-width:0;padding:18px 22px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:16px}.bar label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px}
+input,select,.btn{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}.btn{cursor:pointer}.btn:hover{background:var(--sh)}.btn.p{background:var(--pri);color:#fff;border-color:var(--pri)}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--sh);border-radius:99px;padding:3px 10px;font-size:12px;color:var(--mute)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}.kpi b{display:block;font-size:22px;font-weight:600;margin-top:2px}.kpi span{color:var(--mute);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}.c4{grid-column:span 4}.c6{grid-column:span 6}.c8{grid-column:span 8}.c12{grid-column:span 12}
+.card h3{margin:0 0 8px;font-size:13px;font-weight:600}.card h3 small{font-weight:400;color:var(--mute)}.cv{position:relative;height:250px}
+@media(max-width:1000px){.c4,.c6,.c8{grid-column:span 12}}@media(max-width:700px){body{flex-direction:column}nav{width:auto;height:auto;position:static;flex-direction:row;flex-wrap:wrap}nav .sp{display:none}}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mute);font-weight:500;cursor:pointer;user-select:none}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.sc{overflow-x:auto}.view{display:none}.view.on{display:block}.tag{padding:1px 8px;border-radius:99px;font-size:12px;background:var(--sh)}.tag.w{background:#f6e3c8;color:#7a4a0b}.tag.d{background:#f6d3da;color:#7a1b30}
+.pg{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--mute)}.err{color:var(--rose)}
+.act{display:flex;gap:6px}.btn.s{padding:2px 8px;font-size:12px}.btn.d{color:var(--rose);border-color:var(--rose)}th.noso{cursor:default}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0;width:min(560px,94vw)}dialog::backdrop{background:#0008}
+dialog form{padding:18px;display:flex;flex-direction:column;gap:12px;max-height:85vh;overflow:auto}dialog h2{margin:0;font-size:16px}
+dialog label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px}dialog label input,dialog label select{width:100%}
+dialog .req::after{content:" *";color:var(--rose)}dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+dialog .hint{font-weight:400;color:var(--mute)}#toast{position:fixed;bottom:18px;right:18px;background:var(--pri);color:#fff;padding:9px 14px;border-radius:8px;display:none;z-index:9}#toast.bad{background:var(--rose)}
+</style></head><body>
+<nav><h1>Pharmacy<small>Sales and operations</small></h1>
+<button data-v="overview" class="on">Overview</button><button data-v="explorer">Data explorer</button><button data-v="inventory">Inventory</button><button data-v="perf">Performance</button>
+<div class="sp"></div><button id="theme">Switch theme</button></nav>
+<main>
+<div class="bar" id="filters">
+<label>From<input type="date" id="start"></label><label>To<input type="date" id="end"></label>
+<label>Branch<select id="branch"><option value="">All branches</option></select></label>
+<label>Group by<select id="grain"><option value="month">Month</option><option value="day">Day</option><option value="year">Year</option></select></label>
+<button class="btn" id="reset">Reset filters</button><span class="chip" id="lat">Loading…</span><span class="chip" id="active"></span></div>
+
+<section class="view on" id="overview">
+<div class="kpis" id="kpis"></div>
+<div class="grid">
+<div class="card c8"><h3>Revenue over time <small id="tsHint">Click a point to zoom into that period</small></h3><div class="cv"><canvas id="ts"></canvas></div></div>
+<div class="card c4"><h3>Revenue by category</h3><div class="cv"><canvas id="cat"></canvas></div></div>
+<div class="card c6"><h3>Top medicines by revenue</h3><div class="cv"><canvas id="top"></canvas></div></div>
+<div class="card c6"><h3>Revenue by branch <small>Click a bar to filter</small></h3><div class="cv"><canvas id="br"></canvas></div></div>
+<div class="card c4"><h3>Payment methods</h3><div class="cv"><canvas id="pay"></canvas></div></div>
+<div class="card c4"><h3>Insurance claims</h3><div class="cv"><canvas id="clm"></canvas></div></div>
+<div class="card c4"><h3>Delivery status</h3><div class="cv"><canvas id="del"></canvas></div></div>
+</div></section>
+
+<section class="view" id="explorer"><div class="card">
+<div class="bar"><label>Table<select id="tbl"></select></label><label>Search<input id="srch" placeholder="Type to filter rows"></label>
+<label>Rows per page<select id="size"><option>15</option><option>50</option><option>100</option></select></label><button class="btn p" id="add">Add row</button><button class="btn" id="csv">Download this page as CSV</button></div>
+<div class="sc"><table id="grid"></table></div><div class="pg"><button class="btn" id="prev">Previous</button><span id="pginfo"></span><button class="btn" id="next">Next</button></div></div></section>
+
+<section class="view" id="inventory"><div class="bar"><label>Low stock at or below<input type="number" id="low" value="20" min="0" style="width:90px"></label>
+<label>Expiring within (days)<input type="number" id="days" value="90" min="0" style="width:90px"></label></div>
+<div class="kpis" id="invk"></div><div class="card sc"><table id="invt"></table></div></section>
+
+<section class="view" id="perf"><div class="bar"><button class="btn p" id="bench">Run benchmark</button><button class="btn" id="reset-perf">Clear metrics and cache</button>
+<span class="chip">Benchmark calls every chart query 5 times, skipping the cache</span></div>
+<div class="kpis" id="pk"></div><div class="grid">
+<div class="card c8"><h3>Latency of the last 60 requests <small>ms, cached responses in light colour</small></h3><div class="cv"><canvas id="lt"></canvas></div></div>
+<div class="card c4"><h3>Rows per table</h3><div class="cv" style="overflow:auto"><table id="rows"></table></div></div>
+<div class="card c12 sc"><h3>Endpoints, slowest first</h3><table id="eps"></table></div></div></section>
+</main>
+<dialog id="dlg"><form id="frm" method="dialog"><h2 id="dtitle"></h2><div id="fields" style="display:flex;flex-direction:column;gap:12px"></div><span class="err" id="ferr"></span>
+<div class="row"><button type="button" class="btn" id="dcancel">Cancel</button><button type="submit" class="btn p" id="dsave">Save</button></div></form></dialog>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const money=n=>"$"+Number(n).toLocaleString(undefined,{maximumFractionDigits:0}),num=n=>Number(n).toLocaleString();
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const S={view:"overview",page:1,sort:"id",dir:"asc",charts:{},lat:0};
+const PAL=()=>[css("--pri"),css("--amb"),css("--blue"),css("--rose"),css("--pri2"),"#8a7bb5","#9aa84c","#c78a8a"];
+const qs=(extra={})=>new URLSearchParams(Object.fromEntries(Object.entries({start:$("#start").value,end:$("#end").value,branch:$("#branch").value,...extra}).filter(([,v])=>v!==""&&v!=null)));
+async function get(path,extra){const t=performance.now(),r=await fetch(`${path}?${qs(extra)}`);const j=await r.json();S.lat=Math.round(performance.now()-t);if(!r.ok)throw new Error(j.error||r.status);return j}
+function draw(id,cfg){S.charts[id]?.destroy();S.charts[id]=new Chart($("#"+id),{...cfg,options:{responsive:true,maintainAspectRatio:false,animation:{duration:250},...cfg.options}})}
+const gridc=()=>({color:css("--line")}),tick=()=>({color:css("--mute")});
+function bar(id,rows,key,label,horiz,onclick){draw(id,{type:"bar",data:{labels:rows.map(r=>r.label),datasets:[{label,data:rows.map(r=>r[key]),backgroundColor:css("--pri"),borderRadius:3}]},
+ options:{indexAxis:horiz?"y":"x",plugins:{legend:{display:false}},scales:{x:{grid:gridc(),ticks:tick()},y:{grid:gridc(),ticks:tick()}},onClick:onclick&&((e,els)=>els.length&&onclick(rows[els[0].index])),onHover:(e,els)=>e.native.target.style.cursor=onclick&&els.length?"pointer":"default"}})}
+function donut(id,rows,key){draw(id,{type:"doughnut",data:{labels:rows.map(r=>r.label),datasets:[{data:rows.map(r=>r[key]),backgroundColor:PAL(),borderColor:css("--card")}]},options:{cutout:"58%",plugins:{legend:{position:"right",labels:{color:css("--ink"),boxWidth:10}}}}})}
+
+async function overview(){
+ const g=$("#grain").value,[k,ts,top,br,cat,pay,clm,del]=await Promise.all([get("/api/kpis"),get("/api/timeseries",{grain:g}),get("/api/top-medicines",{limit:10}),get("/api/by-branch"),get("/api/by-category"),get("/api/payments"),get("/api/claims"),get("/api/delivery")]);
+ const K=[["Net revenue",money(k.revenue)],["Orders",num(k.orders)],["Average basket","$"+k.avg_basket],["Customers",num(k.customers)],["Units sold",num(k.units)],["Discounts given",money(k.discounts)],["Refunds",money(k.refunds)],["Claims approved",k.claim_rate+"%"]];
+ $("#kpis").innerHTML=K.map(([a,b])=>`<div class="card kpi"><span>${a}</span><b>${b}</b></div>`).join("");
+ draw("ts",{data:{labels:ts.map(r=>r.period),datasets:[{type:"line",label:"Revenue",data:ts.map(r=>r.revenue),borderColor:css("--pri"),backgroundColor:css("--pri")+"22",fill:true,tension:.25,pointRadius:ts.length>80?0:3,yAxisID:"y"},{type:"bar",label:"Orders",data:ts.map(r=>r.orders),backgroundColor:css("--pri2"),yAxisID:"y1",order:2}]},
+  options:{interaction:{mode:"index",intersect:false},plugins:{legend:{labels:{color:css("--ink")}}},scales:{x:{grid:{display:false},ticks:{...tick(),maxTicksLimit:14}},y:{grid:gridc(),ticks:{...tick(),callback:v=>money(v)}},y1:{position:"right",grid:{display:false},ticks:tick()}},
+  onClick:(e,els)=>{if(!els.length)return;const p=ts[els[0].index].period;if(g==="year"){setRange(p+"-01-01",p+"-12-31","month")}else if(g==="month"){const[y,m]=p.split("-"),last=new Date(y,m,0).getDate();setRange(p+"-01",`${p}-${last}`,"day")}}}});
+ bar("top",top,"revenue","Revenue",true);bar("br",br,"revenue","Revenue",false,r=>{$("#branch").value=r.id;refresh()});
+ donut("cat",cat,"revenue");donut("pay",pay,"revenue");donut("clm",clm,"n");donut("del",del,"n");
+}
+function setRange(a,b,grain){$("#start").value=a;$("#end").value=b;$("#grain").value=grain;refresh()}
+
+let tblTimer;
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+S.schemas={};const schemaFor=async t=>S.schemas[t]??=await(await fetch(`/api/table/${t}/schema`)).json();
+function toast(msg,bad){const t=$("#toast");t.textContent=msg;t.className=bad?"bad":"";t.style.display="block";clearTimeout(t._t);t._t=setTimeout(()=>t.style.display="none",3500)}
+async function explorer(){
+ const t=$("#tbl").value,[r,sc]=await Promise.all([get("/api/table/"+t,{page:S.page,size:$("#size").value,sort:S.sort,dir:S.dir,search:$("#srch").value}),schemaFor(t)]);S.last=r;S.sc=sc;
+ const act=!sc.readonly;$("#add").style.display=act?"":"none";
+ $("#grid").innerHTML=`<tr>${r.columns.map(c=>`<th data-c="${c}">${c}${c===S.sort?(S.dir==="asc"?" ▲":" ▼"):""}</th>`).join("")}${act?'<th class="noso"></th>':""}</tr>`+r.rows.map((x,i)=>`<tr>${r.columns.map(c=>`<td>${x[c]==null?'<span class="chip">null</span>':esc(x[c])}</td>`).join("")}${act?`<td><div class="act"><button class="btn s" data-act="edit" data-i="${i}">Edit</button><button class="btn s d" data-act="del" data-i="${i}">Delete</button></div></td>`:""}</tr>`).join("");
+ const pages=Math.max(1,Math.ceil(r.total/r.size));$("#pginfo").textContent=`Page ${r.page} of ${pages} · ${num(r.total)} rows`;$("#prev").disabled=r.page<=1;$("#next").disabled=r.page>=pages;
+}
+async function inventory(){
+ const r=await get("/api/inventory",{low:$("#low").value,days:$("#days").value});
+ $("#invk").innerHTML=[["Low stock",r.low],["Expiring soon",r.expiring],["Already expired",r.expired]].map(([a,b])=>`<div class="card kpi"><span>${a}</span><b>${b}</b></div>`).join("");
+ $("#invt").innerHTML="<tr><th>Medicine</th><th>Branch</th><th>Batch</th><th>Quantity</th><th>Expiry</th><th>Days left</th><th>Flag</th></tr>"+r.rows.map(x=>`<tr><td>${esc(x.medicine)}</td><td>${esc(x.branch)}</td><td>${esc(x.batch)}</td><td class="n">${x.quantity}</td><td>${x.expiry_date}</td><td class="n">${x.days_left}</td><td>${x.flag.split(", ").map(f=>`<span class="tag ${f==="expired"?"d":"w"}">${f}</span>`).join(" ")}</td></tr>`).join("");
+}
+async function perf(){
+ const p=await(await fetch("/api/perf")).json();
+ $("#pk").innerHTML=[["Requests logged",num(p.requests)],["Average response",p.avg_ms+" ms"],["95th percentile",p.p95_ms+" ms"],["Cache hit rate",p.cache_hit_pct+"%"],["Database size",p.db_mb+" MB"],["Uptime",Math.floor(p.uptime_s/60)+" min"],["SQLite / Python",p.sqlite+" / "+p.python]].map(([a,b])=>`<div class="card kpi"><span>${a}</span><b style="font-size:18px">${b}</b></div>`).join("");
+ draw("lt",{type:"bar",data:{labels:p.recent.map((_,i)=>i+1),datasets:[{label:"Database time",data:p.recent.map(r=>r.db),backgroundColor:p.recent.map(r=>r.cached?css("--pri2"):css("--pri")),stack:"a"},{label:"Other (Python, JSON, network)",data:p.recent.map(r=>Math.max(0,r.ms-r.db)),backgroundColor:p.recent.map(r=>r.cached?css("--line"):css("--amb")),stack:"a"}]},
+  options:{plugins:{legend:{labels:{color:css("--ink")}}},scales:{x:{stacked:true,grid:{display:false},ticks:{display:false}},y:{stacked:true,grid:gridc(),ticks:tick(),title:{display:true,text:"ms",color:css("--mute")}}}}});
+ $("#eps").innerHTML="<tr><th>Endpoint</th><th>Calls</th><th>Average ms</th><th>95th pct ms</th><th>Avg database ms</th><th>Cache hits</th></tr>"+p.endpoints.map(e=>`<tr><td>${e.endpoint}</td><td class="n">${e.calls}</td><td class="n">${e.avg_ms}</td><td class="n">${e.p95_ms}</td><td class="n">${e.avg_db_ms}</td><td class="n">${e.cache_hit_pct}%</td></tr>`).join("");
+ $("#rows").innerHTML=Object.entries(p.tables).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<tr><td>${t}</td><td class="n">${num(n)}</td></tr>`).join("");
+}
+$("#bench").onclick=async e=>{e.target.disabled=true;e.target.textContent="Running…";const eps=["kpis","timeseries","top-medicines","by-branch","by-category","payments","claims","delivery"];
+ for(let i=0;i<5;i++)await Promise.all(eps.map(x=>get("/api/"+x,{nocache:1})));e.target.disabled=false;e.target.textContent="Run benchmark";perf()};
+$("#reset-perf").onclick=async()=>{await fetch("/api/perf/reset",{method:"POST"});perf()};
+
+const VIEWS={overview,explorer,inventory,perf};
+async function refresh(){
+ $("#filters").style.display=S.view==="perf"||S.view==="explorer"?"none":"flex";
+ const f=[$("#start").value&&"from "+$("#start").value,$("#end").value&&"to "+$("#end").value,$("#branch").value&&"branch "+$("#branch").selectedOptions[0].text].filter(Boolean);$("#active").textContent=f.length?"Filtered: "+f.join(", "):"No filters";
+ try{await VIEWS[S.view]()}catch(e){$("#lat").innerHTML=`<span class="err">Error: ${e.message}</span>`;return}
+ $("#lat").textContent=S.view==="perf"?"Live metrics":`Last request ${S.lat} ms`;
+}
+$$("nav [data-v]").forEach(b=>b.onclick=()=>{$$("nav [data-v]").forEach(x=>x.classList.toggle("on",x===b));$$(".view").forEach(v=>v.classList.toggle("on",v.id===b.dataset.v));S.view=b.dataset.v;refresh()});
+["start","end","branch","grain"].forEach(i=>$("#"+i).onchange=refresh);["low","days"].forEach(i=>$("#"+i).onchange=refresh);
+$("#reset").onclick=()=>{$("#start").value=S.min;$("#end").value=S.max;$("#branch").value="";$("#grain").value="month";refresh()};
+$("#tbl").onchange=()=>{S.page=1;S.sort="id";S.dir="asc";$("#srch").value="";refresh()};$("#size").onchange=()=>{S.page=1;refresh()};
+$("#srch").oninput=()=>{clearTimeout(tblTimer);tblTimer=setTimeout(()=>{S.page=1;refresh()},300)};
+$("#prev").onclick=()=>{S.page--;refresh()};$("#next").onclick=()=>{S.page++;refresh()};
+/* ---- add / edit / delete ---- */
+let editId=null;
+function field(c,row){
+ const v=row?row[c.name]:null,id="f_"+c.name,a=`id="${id}" data-c="${c.name}"`;let inp;
+ if(c.kind==="bool"){const cur=v==null?(c.name==="is_active"?1:0):v;inp=`<select ${a}><option value="1" ${cur==1?"selected":""}>true</option><option value="0" ${cur==0?"selected":""}>false</option></select>`}
+ else if(c.fk)inp=`<input ${a} data-fk="${c.fk}" list="dl_${c.name}" autocomplete="off" value="${esc(v??"")}" placeholder="type to search ${c.fk}"><datalist id="dl_${c.name}"></datalist>`;
+ else if(c.kind==="date")inp=`<input ${a} type="date" value="${esc(v??"")}">`;
+ else if(c.kind==="datetime")inp=`<input ${a} type="datetime-local" step="1" value="${esc(v?String(v).replace(" ","T").slice(0,19):"")}">`;
+ else if(c.kind==="int"||c.kind==="real")inp=`<input ${a} type="number" step="${c.kind==="int"?1:"any"}" value="${esc(v??"")}">`;
+ else inp=`<input ${a} value="${esc(v??"")}"${c.suggest?` list="dl_${c.name}"`:""}>${c.suggest?`<datalist id="dl_${c.name}">${c.suggest.map(s=>`<option value="${esc(s)}">`).join("")}</datalist>`:""}`;
+ return `<label><span class="${c.required?"req":""}">${c.name}${c.fk?` <span class="hint">(links to ${c.fk})</span>`:""}${c.required?"":' <span class="hint">optional</span>'}</span>${inp}</label>`}
+function openForm(row){editId=row?row.id:null;$("#dtitle").textContent=row?`Edit ${$("#tbl").value} #${row.id}`:`Add to ${$("#tbl").value}`;$("#ferr").textContent="";
+ $("#fields").innerHTML=S.sc.columns.filter(c=>!c.pk).map(c=>field(c,row)).join("");$("#dlg").showModal()}
+async function loadOptions(el){const r=await(await fetch(`/api/lookup/${el.dataset.fk}?q=${encodeURIComponent(el.value.split(" — ")[0])}`)).json();
+ el.list.innerHTML=r.map(x=>`<option value="${x.id} — ${esc(x.label)}">`).join("")}
+$("#fields").addEventListener("input",e=>{const el=e.target;if(!el.dataset.fk)return;clearTimeout(el._t);el._t=setTimeout(()=>loadOptions(el),200)});
+$("#fields").addEventListener("focusin",e=>{if(e.target.dataset.fk&&!e.target.list.options.length)loadOptions(e.target)});
+$("#dcancel").onclick=()=>$("#dlg").close();$("#add").onclick=()=>openForm(null);
+$("#frm").onsubmit=async e=>{e.preventDefault();const body={};
+ $$("#fields [data-c]").forEach(el=>body[el.dataset.c]=el.dataset.fk?el.value.trim().split(/\s/)[0]:el.value);
+ const t=$("#tbl").value,r=await fetch(`/api/table/${t}${editId?"/"+editId:""}`,{method:editId?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),j=await r.json();
+ if(!r.ok){$("#ferr").textContent=j.error||"Save failed";return}
+ $("#dlg").close();toast(editId?"Changes saved":"Row added");if(!editId){S.sort="id";S.dir="desc";S.page=1}refresh()};
+async function delRow(row){const t=$("#tbl").value;if(!confirm(`Delete ${t} #${row.id}? This cannot be undone.`))return;
+ const r=await fetch(`/api/table/${t}/${row.id}`,{method:"DELETE"}),j=await r.json();
+ if(!r.ok){toast(j.error||"Delete failed",true);return}toast("Row deleted");refresh()}
+
+$("#grid").onclick=e=>{const b=e.target.closest("[data-act]");if(b){const row=S.last.rows[+b.dataset.i];return b.dataset.act==="edit"?openForm(row):delRow(row)}
+ const c=e.target.dataset?.c;if(!c)return;S.dir=S.sort===c&&S.dir==="asc"?"desc":"asc";S.sort=c;S.page=1;refresh()};
+$("#csv").onclick=()=>{const r=S.last;if(!r)return;const esc=v=>`"${String(v??"").replace(/"/g,'""')}"`;const t=[r.columns.join(","),...r.rows.map(x=>r.columns.map(c=>esc(x[c])).join(","))].join("\n");
+ Object.assign(document.createElement("a"),{href:URL.createObjectURL(new Blob([t],{type:"text/csv"})),download:$("#tbl").value+"_page"+r.page+".csv"}).click()};
+$("#theme").onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==="dark"?"":"dark";localStorage.theme=d.dataset.theme||"";refresh()};
+document.documentElement.dataset.theme=localStorage.theme||"";
+(async()=>{const m=await get("/api/meta");S.min=m.mn;S.max=m.mx;$("#start").value=m.mn;$("#end").value=m.mx;
+ $("#branch").innerHTML+=m.branches.map(b=>`<option value="${b.id}">${b.label}</option>`).join("");
+ $("#tbl").innerHTML=(await get("/api/tables")).map(t=>`<option ${t==="sales"?"selected":""}>${t}</option>`).join("");refresh()})();
+</script></body></html>
